@@ -108,11 +108,15 @@ Tài liệu này là giáo trình thực hành tuần tự cho **chính reposito
 
 ### 0.1. Quy ước
 
-1. Tất cả lệnh shell được chạy tại **project root**, trừ khi có ghi chú khác:
-   ```text
-   /home/cuong/projects/python-project/data-audit-pipeline
+1. Tất cả lệnh shell được chạy tại **project root**, trừ khi có ghi chú khác.
+   Xác định project root trong terminal:
+   ```bash
+   PROJECT_ROOT="$(git rev-parse --show-toplevel)"
+   cd "$PROJECT_ROOT"
+   pwd
    ```
-   Nếu bạn clone ở nơi khác, thay đường dẫn tương ứng.
+   Không hardcode đường dẫn clone của người khác. Các ví dụ dùng đường dẫn
+   tương đối từ project root, ví dụ `data/...`, `src/...`, `outputs/...`.
 2. Luôn dùng interpreter của project:
    ```bash
    .venv312/bin/python
@@ -122,7 +126,20 @@ Tài liệu này là giáo trình thực hành tuần tự cho **chính reposito
 4. Dữ liệu synthetic, benchmark và report là để học; không phải dữ liệu production.
 5. Không chạy `--reset` trên development database. Chỉ dùng `audit_pipeline_test`.
 6. Không commit `.env`, output report, database volume hoặc secret.
-7. Mỗi LAB có cấu trúc:
+7. **Cách chạy Python code trong giáo trình:** mặc định dùng **Cách A**.
+   Với mỗi LAB có Python, tài liệu ghi rõ file thực hành trong
+   `outputs/learning/`. Tạo file bằng editor hoặc bằng mẫu:
+   ```bash
+   mkdir -p outputs/learning
+   cat > outputs/learning/lab_XX_ten.py <<'PY'
+   # dán toàn bộ code Python của LAB vào đây
+   PY
+   .venv312/bin/python outputs/learning/lab_XX_ten.py
+   ```
+   Nếu một LAB có nhiều block Python, dán lần lượt theo đúng thứ tự vào cùng
+   file (trừ khi block ghi rõ chạy riêng). Không chạy code Python bằng
+   `python` hệ thống.
+8. Mỗi LAB có cấu trúc:
    - **A. Mục tiêu**
    - **B. Kiến thức cần hiểu**
    - **C. Source code cần đọc**
@@ -490,6 +507,96 @@ Xác minh máy có đủ công cụ trước khi cài project.
 - `requirements-dev.txt`.
 - `.python-version` nếu có (repository hiện không yêu cầu file này).
 
+#### Cài đặt công cụ nếu chưa có
+
+**Git:**
+
+```bash
+git --version
+# Nếu chưa có:
+sudo apt-get update
+sudo apt-get install -y git
+git --version
+```
+
+Expected: `git version 2.x`.
+
+**uv:**
+
+```bash
+uv --version
+# Nếu chưa có, dùng installer chính thức:
+curl -LsSf https://astral.sh/uv/install.sh | sh
+export PATH="$HOME/.local/bin:$PATH"
+uv --version
+uv python install 3.12
+uv python find 3.12
+```
+
+Nếu `uv` vẫn không thấy, mở shell mới hoặc thêm `$HOME/.local/bin` vào
+`PATH`. Không cài uv bằng `pip` vào Python hệ thống.
+
+**VS Code + WSL:**
+
+- Cài VS Code trên Windows.
+- Cài extension **WSL** của Microsoft.
+- Trong WSL, tại project root chạy:
+  ```bash
+  code --version
+  code --install-extension ms-vscode-remote.remote-wsl
+  code .
+  ```
+- Nếu `code` không có, mở VS Code từ Windows và dùng **WSL: Open Folder in
+  WSL**; kiểm tra terminal tích hợp đang là shell Linux, không phải PowerShell.
+
+**Docker Desktop + WSL integration:**
+
+- Cài Docker Desktop trên Windows.
+- Vào **Settings → Resources → WSL Integration**, bật cho distro Ubuntu.
+- Kiểm tra trong WSL:
+  ```bash
+  docker --version
+  docker compose version
+  docker info
+  ```
+- Nếu `docker: command not found`, bật WSL integration rồi mở terminal mới.
+- Không dùng Docker Desktop Linux engine giả lập bằng cách sửa Python.
+
+**Java 17 (chỉ cần cho Spark):**
+
+```bash
+java -version
+# Nếu chưa có hoặc version < 17:
+sudo apt-get update
+sudo apt-get install -y openjdk-17-jdk-headless
+java -version
+```
+
+Thiết lập `JAVA_HOME` nếu Spark không tự tìm thấy Java:
+
+```bash
+JAVA_HOME="$(dirname "$(dirname "$(readlink -f "$(command -v java)")")")"
+export JAVA_HOME
+echo "$JAVA_HOME"
+```
+
+Expected:
+
+```text
+openjdk version "17.x"
+/usr/lib/jvm/java-17-openjdk-amd64
+```
+
+Nếu muốn giữ biến này giữa các shell, thêm dòng sau vào `~/.zshrc` hoặc
+`~/.bashrc` (chỉ sau khi kiểm tra đường dẫn đúng):
+
+```bash
+export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+```
+
+Không đổi `update-alternatives`, không thay Python mặc định, không cài Java
+vào `.venv312`. Java là runtime của Spark, không phải Python package.
+
 #### D. Thực hành từng bước
 
 **Bước 1 — Kiểm tra WSL:**
@@ -532,9 +639,12 @@ Các dòng version có thể khác bản vá:
 
 ```text
 uv 0.13.8
-/home/cuong/.local/share/uv/python/cpython-3.12-linux-x86_64-gnu/bin/python3.12
+<uv-python-dir>/cpython-3.12-linux-x86_64-gnu/bin/python3.12
 Python 3.10.x hoặc 3.14.x   # Python hệ thống, không dùng cho repo
 ```
+
+Các số version và đường dẫn uv có thể khác theo máy; điều quan trọng là
+`uv python find 3.12` trỏ tới một interpreter 3.12.x.
 
 #### F. Kiểm chứng
 
@@ -621,7 +731,7 @@ Không xóa `.venv` cũ (Python 3.14) hoặc `.venv312` đang dùng nếu không
 
 ```text
 Python 3.12.16
-/home/cuong/projects/python-project/data-audit-pipeline/.venv312/bin/python
+$PROJECT_ROOT/.venv312/bin/python
 sys.version_info(major=3, minor=12, ...)
 ```
 
@@ -1044,6 +1154,16 @@ Script ghi đè bốn CSV trong `data/synthetic/` bằng cùng seed; file phải
 
 **Bước 3 — Kiểm tra quan hệ:**
 
+> **Cách thực thi LAB này (Cách A):** tạo `outputs/learning/lab_07_datasets.py`:
+> ```bash
+> mkdir -p outputs/learning && touch outputs/learning/lab_07_datasets.py
+> ```
+> Mở file bằng editor, dán lần lượt các block Python dưới đây theo đúng thứ tự,
+> rồi chạy:
+> ```bash
+> .venv312/bin/python outputs/learning/lab_07_datasets.py
+> ```
+
 ```python
 import pandas as pd
 users = pd.read_csv('data/synthetic/users.csv')
@@ -1136,6 +1256,16 @@ Dùng `read_dataset`/CLI để đọc CSV, hiểu metadata và schema.
 - `user_id` là numeric
 
 **Bước 3 — Gọi trực tiếp bằng Python:**
+
+> **Cách thực thi LAB này (Cách A):** tạo `outputs/learning/lab_08_csv_ingestion.py`:
+> ```bash
+> mkdir -p outputs/learning && touch outputs/learning/lab_08_csv_ingestion.py
+> ```
+> Mở file bằng editor, dán lần lượt các block Python dưới đây theo đúng thứ tự,
+> rồi chạy:
+> ```bash
+> .venv312/bin/python outputs/learning/lab_08_csv_ingestion.py
+> ```
 
 ```python
 from src.ingestion import read_dataset
@@ -1232,6 +1362,16 @@ CSV đã đọc; tiếp tục các format khác nhưng giữ cùng contract.
 #### D. Thực hành từng bước
 
 **Bước 1 — Tạo DataFrame nhỏ và ghi đủ format:**
+
+> **Cách thực thi LAB này (Cách A):** tạo `outputs/learning/lab_09_formats.py`:
+> ```bash
+> mkdir -p outputs/learning && touch outputs/learning/lab_09_formats.py
+> ```
+> Mở file bằng editor, dán lần lượt các block Python dưới đây theo đúng thứ tự,
+> rồi chạy:
+> ```bash
+> .venv312/bin/python outputs/learning/lab_09_formats.py
+> ```
 
 ```python
 from pathlib import Path
@@ -1356,6 +1496,16 @@ printf 'id,value\n001,10\n002,20\n' > /tmp/hands_on/ids.csv
 ```
 
 **Bước 2 — Đọc mặc định và đọc với dtype string:**
+
+> **Cách thực thi LAB này (Cách A):** tạo `outputs/learning/lab_10_projection.py`:
+> ```bash
+> mkdir -p outputs/learning && touch outputs/learning/lab_10_projection.py
+> ```
+> Mở file bằng editor, dán lần lượt các block Python dưới đây theo đúng thứ tự,
+> rồi chạy:
+> ```bash
+> .venv312/bin/python outputs/learning/lab_10_projection.py
+> ```
 
 ```python
 from src.ingestion import read_dataset
@@ -1486,16 +1636,26 @@ Một cột có nhiều invalid strings sẽ **không** bị coi là numeric; đ
 
 **Bước 1 — DataFrame sạch, đủ kiểu:**
 
+> **Cách thực thi LAB này (Cách A):** tạo `outputs/learning/lab_11_schema.py`:
+> ```bash
+> mkdir -p outputs/learning && touch outputs/learning/lab_11_schema.py
+> ```
+> Mở file bằng editor, dán lần lượt các block Python dưới đây theo đúng thứ tự,
+> rồi chạy:
+> ```bash
+> .venv312/bin/python outputs/learning/lab_11_schema.py
+> ```
+
 ```python
 import pandas as pd
 from src.schema import infer_schema
 
 clean = pd.DataFrame({
-    'user_id': [1, 2, 3],
-    'amount': [10.5, 20.0, 30.0],
-    'signup_date': ['2026-01-01', '2026-01-02', '2026-01-03'],
-    'active': [True, False, True],
-    'country': ['VN', 'US', 'VN'],
+    'user_id': [1, 2, 3, 4],
+    'amount': [10.5, 20.0, 30.0, 40.0],
+    'signup_date': ['2026-01-01', '2026-01-02', '2026-01-03', '2026-01-04'],
+    'active': [True, False, True, False],
+    'country': ['VN', 'US', 'VN', 'US'],
 })
 schema = infer_schema(clean)
 for c in schema.columns:
@@ -1531,7 +1691,22 @@ active boolean
 country categorical
 ```
 
-Với DataFrame dirty, nhiều cột có thể thành `text` và có warning vì conversion ratio dưới ngưỡng. Đây là hành vi đúng: schema không tự biến dữ liệu lỗi thành số.
+Với DataFrame dirty ở trên (4 giá trị non-null mỗi cột), output thực tế:
+
+```text
+amount       text  ('column is only partially numeric; treated as categorical rather than silently coercing invalid values',)
+signup_date  text  ()
+active       text  ()
+country      text  ()
+```
+
+Lý do:
+- `amount` chỉ có 3/4 giá trị numeric (0.75 < 0.95).
+- `signup_date` chỉ có 3/4 giá trị parse được datetime.
+- `active` có token `"maybe"` nằm ngoài bộ true/false.
+- `country` có cardinality/unique ratio cao so với mẫu nhỏ.
+
+Đây là hành vi đúng: schema không tự biến dữ liệu lỗi thành số. Khi dữ liệu sạch và đủ tỷ lệ, type mới được suy luận mạnh.
 
 #### F. Kiểm chứng
 
@@ -1601,6 +1776,16 @@ PY
 ```
 
 **Bước 2 — Custom validity rules:**
+
+> **Cách thực thi LAB này (Cách A):** tạo `outputs/learning/lab_12_quality.py`:
+> ```bash
+> mkdir -p outputs/learning && touch outputs/learning/lab_12_quality.py
+> ```
+> Mở file bằng editor, dán lần lượt các block Python dưới đây theo đúng thứ tự,
+> rồi chạy:
+> ```bash
+> .venv312/bin/python outputs/learning/lab_12_quality.py
+> ```
 
 ```python
 import pandas as pd
@@ -1701,6 +1886,16 @@ PY
 ```
 
 **Bước 2 — Chạy regression probes:**
+
+> **Cách thực thi LAB này (Cách A):** tạo `outputs/learning/lab_13_profiling.py`:
+> ```bash
+> mkdir -p outputs/learning && touch outputs/learning/lab_13_profiling.py
+> ```
+> Mở file bằng editor, dán lần lượt các block Python dưới đây theo đúng thứ tự,
+> rồi chạy:
+> ```bash
+> .venv312/bin/python outputs/learning/lab_13_profiling.py
+> ```
 
 ```python
 import pandas as pd
@@ -1808,6 +2003,16 @@ attach _source_row_id
 
 #### D. Thực hành từng bước
 
+> **Cách thực thi LAB này (Cách A):** tạo `outputs/learning/lab_14_cleaning_missing_duplicates.py`:
+> ```bash
+> mkdir -p outputs/learning && touch outputs/learning/lab_14_cleaning_missing_duplicates.py
+> ```
+> Mở file bằng editor, dán lần lượt các block Python dưới đây theo đúng thứ tự,
+> rồi chạy:
+> ```bash
+> .venv312/bin/python outputs/learning/lab_14_cleaning_missing_duplicates.py
+> ```
+
 ```python
 import pandas as pd
 from src.cleaning import clean_dataframe
@@ -1879,6 +2084,16 @@ Chuyển kiểu an toàn, validate range/category/regex/not-null, normalize stri
 `src/cleaning.py`: `_conversion_mask`, `_convert_columns`, `_validation_mask`, `_apply_validations`, `_normalize_strings`.
 
 #### D. Thực hành từng bước
+
+> **Cách thực thi LAB này (Cách A):** tạo `outputs/learning/lab_15_cleaning_conversion_validation.py`:
+> ```bash
+> mkdir -p outputs/learning && touch outputs/learning/lab_15_cleaning_conversion_validation.py
+> ```
+> Mở file bằng editor, dán lần lượt các block Python dưới đây theo đúng thứ tự,
+> rồi chạy:
+> ```bash
+> .venv312/bin/python outputs/learning/lab_15_cleaning_conversion_validation.py
+> ```
 
 ```python
 import pandas as pd
@@ -2089,6 +2304,16 @@ Chọn cột, lọc điều kiện có kiểu, sắp xếp.
 
 #### D. Thực hành từng bước
 
+> **Cách thực thi LAB này (Cách A):** tạo `outputs/learning/lab_17_filter_select.py`:
+> ```bash
+> mkdir -p outputs/learning && touch outputs/learning/lab_17_filter_select.py
+> ```
+> Mở file bằng editor, dán lần lượt các block Python dưới đây theo đúng thứ tự,
+> rồi chạy:
+> ```bash
+> .venv312/bin/python outputs/learning/lab_17_filter_select.py
+> ```
+
 ```python
 import pandas as pd
 from src.transforms import select_columns, filter_rows, sort_rows
@@ -2158,6 +2383,16 @@ Tính aggregate theo nhóm và join bảng đúng cardinality.
 `groupby_aggregate`, `merge_frames`, `ALLOWED_AGGREGATIONS`, `ALLOWED_JOINS`, `ALLOWED_VALIDATE`.
 
 #### D. Thực hành từng bước
+
+> **Cách thực thi LAB này (Cách A):** tạo `outputs/learning/lab_18_groupby_merge.py`:
+> ```bash
+> mkdir -p outputs/learning && touch outputs/learning/lab_18_groupby_merge.py
+> ```
+> Mở file bằng editor, dán lần lượt các block Python dưới đây theo đúng thứ tự,
+> rồi chạy:
+> ```bash
+> .venv312/bin/python outputs/learning/lab_18_groupby_merge.py
+> ```
 
 ```python
 import pandas as pd
@@ -2232,6 +2467,16 @@ Chuyển wide ↔ long và tạo cột tính toán an toàn.
 `pivot_frame`, `melt_frame`, `DerivedSpec`, `apply_derived_columns`, `ALLOWED_DERIVED_OPS`.
 
 #### D. Thực hành từng bước
+
+> **Cách thực thi LAB này (Cách A):** tạo `outputs/learning/lab_19_reshape_derived.py`:
+> ```bash
+> mkdir -p outputs/learning && touch outputs/learning/lab_19_reshape_derived.py
+> ```
+> Mở file bằng editor, dán lần lượt các block Python dưới đây theo đúng thứ tự,
+> rồi chạy:
+> ```bash
+> .venv312/bin/python outputs/learning/lab_19_reshape_derived.py
+> ```
 
 ```python
 import pandas as pd
@@ -2334,6 +2579,16 @@ Tạo year/month/weekend, log/sqrt/zscore/minmax/bin/rank.
 
 #### D. Thực hành từng bước
 
+> **Cách thực thi LAB này (Cách A):** tạo `outputs/learning/lab_20_features_datetime_numeric.py`:
+> ```bash
+> mkdir -p outputs/learning && touch outputs/learning/lab_20_features_datetime_numeric.py
+> ```
+> Mở file bằng editor, dán lần lượt các block Python dưới đây theo đúng thứ tự,
+> rồi chạy:
+> ```bash
+> .venv312/bin/python outputs/learning/lab_20_features_datetime_numeric.py
+> ```
+
 ```python
 import pandas as pd
 from src.features import add_datetime_features, add_numeric_transform
@@ -2397,6 +2652,16 @@ One-hot, frequency, group aggregate và dùng config tổng hợp.
 `encode_categorical`, `add_frequency_encoding`, `add_group_aggregate_feature`, `FeatureConfig.from_dict`, `apply_feature_config`.
 
 #### D. Thực hành từng bước
+
+> **Cách thực thi LAB này (Cách A):** tạo `outputs/learning/lab_21_features_categorical.py`:
+> ```bash
+> mkdir -p outputs/learning && touch outputs/learning/lab_21_features_categorical.py
+> ```
+> Mở file bằng editor, dán lần lượt các block Python dưới đây theo đúng thứ tự,
+> rồi chạy:
+> ```bash
+> .venv312/bin/python outputs/learning/lab_21_features_categorical.py
+> ```
 
 ```python
 import pandas as pd
@@ -2499,6 +2764,16 @@ Feature có thể làm DataFrame rất lớn; học memory optimization trước
 
 #### D. Thực hành từng bước
 
+> **Cách thực thi LAB này (Cách A):** tạo `outputs/learning/lab_22_memory.py`:
+> ```bash
+> mkdir -p outputs/learning && touch outputs/learning/lab_22_memory.py
+> ```
+> Mở file bằng editor, dán lần lượt các block Python dưới đây theo đúng thứ tự,
+> rồi chạy:
+> ```bash
+> .venv312/bin/python outputs/learning/lab_22_memory.py
+> ```
+
 ```python
 import pandas as pd
 import numpy as np
@@ -2567,6 +2842,16 @@ Tính aggregate theo chunk mà không concat toàn bộ dữ liệu.
 `iter_csv_chunks`, `chunked_aggregate`, `_parse_aggregations`, `write_parquet`, `read_parquet`.
 
 #### D. Thực hành từng bước
+
+> **Cách thực thi LAB này (Cách A):** tạo `outputs/learning/lab_23_chunking.py`:
+> ```bash
+> mkdir -p outputs/learning && touch outputs/learning/lab_23_chunking.py
+> ```
+> Mở file bằng editor, dán lần lượt các block Python dưới đây theo đúng thứ tự,
+> rồi chạy:
+> ```bash
+> .venv312/bin/python outputs/learning/lab_23_chunking.py
+> ```
 
 ```python
 from src.optimization import chunked_aggregate, write_parquet, read_parquet
@@ -2750,6 +3035,16 @@ Tính và diễn giải central tendency, spread, shape, percentile, histogram, 
 
 #### D. Thực hành từng bước
 
+> **Cách thực thi LAB này (Cách A):** tạo `outputs/learning/lab_25_descriptive.py`:
+> ```bash
+> mkdir -p outputs/learning && touch outputs/learning/lab_25_descriptive.py
+> ```
+> Mở file bằng editor, dán lần lượt các block Python dưới đây theo đúng thứ tự,
+> rồi chạy:
+> ```bash
+> .venv312/bin/python outputs/learning/lab_25_descriptive.py
+> ```
+
 ```python
 import pandas as pd
 from src.statistics import descriptive_stats, distribution_summary, normality_test
@@ -2818,6 +3113,16 @@ Tính Pearson/Spearman, correlation matrix; phát hiện outlier IQR/z-score.
 `correlation`, `correlation_matrix`, `pairwise_correlations`, `anomaly.iqr_anomalies`, `zscore_anomalies`, `detect_anomalies`, `detect_multicolumn_anomalies`.
 
 #### D. Thực hành từng bước
+
+> **Cách thực thi LAB này (Cách A):** tạo `outputs/learning/lab_26_correlation_outliers.py`:
+> ```bash
+> mkdir -p outputs/learning && touch outputs/learning/lab_26_correlation_outliers.py
+> ```
+> Mở file bằng editor, dán lần lượt các block Python dưới đây theo đúng thứ tự,
+> rồi chạy:
+> ```bash
+> .venv312/bin/python outputs/learning/lab_26_correlation_outliers.py
+> ```
 
 ```python
 import pandas as pd
@@ -2892,6 +3197,16 @@ Hiểu và chạy confidence interval, p-value, effect size, multiple testing.
 
 #### D. Thực hành từng bước
 
+> **Cách thực thi LAB này (Cách A):** tạo `outputs/learning/lab_27_hypothesis.py`:
+> ```bash
+> mkdir -p outputs/learning && touch outputs/learning/lab_27_hypothesis.py
+> ```
+> Mở file bằng editor, dán lần lượt các block Python dưới đây theo đúng thứ tự,
+> rồi chạy:
+> ```bash
+> .venv312/bin/python outputs/learning/lab_27_hypothesis.py
+> ```
+
 ```python
 import pandas as pd
 from src.statistics import (
@@ -2963,6 +3278,16 @@ Chọn đúng test và đọc output/assumption.
 
 #### D. Thực hành từng bước
 
+> **Cách thực thi LAB này (Cách A):** tạo `outputs/learning/lab_28_statistics_tests.py`:
+> ```bash
+> mkdir -p outputs/learning && touch outputs/learning/lab_28_statistics_tests.py
+> ```
+> Mở file bằng editor, dán lần lượt các block Python dưới đây theo đúng thứ tự,
+> rồi chạy:
+> ```bash
+> .venv312/bin/python outputs/learning/lab_28_statistics_tests.py
+> ```
+
 ```python
 import pandas as pd
 from src.statistics import (
@@ -2984,7 +3309,7 @@ print(chi_square_test(pd.DataFrame([[10,20],[30,40]]))['p_value'])
 ```text
 one-sample p≈0.5416
 two-sample p≈0.0213
-paired p≈0.2254 (với 3 cặp, không đủ evidence)
+paired p≈0.0742 (với 3 cặp, không đủ evidence)
 ANOVA p≈0.0213
 Kruskal p≈0.0495
 chi-square p≈0.5040
@@ -3036,6 +3361,16 @@ Chạy OLS và đọc coefficient, CI, p-value, R², limitation.
 `src/statistics.py` → `linear_regression`. Statsmodels được import lazy bên trong function.
 
 #### D. Thực hành từng bước
+
+> **Cách thực thi LAB này (Cách A):** tạo `outputs/learning/lab_29_regression.py`:
+> ```bash
+> mkdir -p outputs/learning && touch outputs/learning/lab_29_regression.py
+> ```
+> Mở file bằng editor, dán lần lượt các block Python dưới đây theo đúng thứ tự,
+> rồi chạy:
+> ```bash
+> .venv312/bin/python outputs/learning/lab_29_regression.py
+> ```
 
 ```python
 import pandas as pd
@@ -3137,6 +3472,16 @@ Theo thứ tự:
 6. `generate_insights`
 
 #### D. Thực hành từng bước
+
+> **Cách thực thi LAB này (Cách A):** tạo `outputs/learning/lab_30_eda.py`:
+> ```bash
+> mkdir -p outputs/learning && touch outputs/learning/lab_30_eda.py
+> ```
+> Mở file bằng editor, dán lần lượt các block Python dưới đây theo đúng thứ tự,
+> rồi chạy:
+> ```bash
+> .venv312/bin/python outputs/learning/lab_30_eda.py
+> ```
 
 ```python
 import json
@@ -3336,6 +3681,16 @@ Tạo static chart và lưu PNG đúng path.
 
 #### D. Thực hành từng bước
 
+> **Cách thực thi LAB này (Cách A):** tạo `outputs/learning/lab_32_matplotlib.py`:
+> ```bash
+> mkdir -p outputs/learning && touch outputs/learning/lab_32_matplotlib.py
+> ```
+> Mở file bằng editor, dán lần lượt các block Python dưới đây theo đúng thứ tự,
+> rồi chạy:
+> ```bash
+> .venv312/bin/python outputs/learning/lab_32_matplotlib.py
+> ```
+
 ```python
 from pathlib import Path
 import pandas as pd
@@ -3422,6 +3777,16 @@ find outputs/learning/charts -maxdepth 2 -type f | sort
 ```
 
 **Bước 3 — Tạo một interactive chart trực tiếp:**
+
+> **Cách thực thi LAB này (Cách A):** tạo `outputs/learning/lab_33_plotly.py`:
+> ```bash
+> mkdir -p outputs/learning && touch outputs/learning/lab_33_plotly.py
+> ```
+> Mở file bằng editor, dán lần lượt các block Python dưới đây theo đúng thứ tự,
+> rồi chạy:
+> ```bash
+> .venv312/bin/python outputs/learning/lab_33_plotly.py
+> ```
 
 ```python
 from pathlib import Path
@@ -3530,6 +3895,16 @@ Hiểu cách project chuyển pandas/numpy/NaN sang JSON an toàn.
 
 #### D. Thực hành từng bước
 
+> **Cách thực thi LAB này (Cách A):** tạo `outputs/learning/lab_34_serialization.py`:
+> ```bash
+> mkdir -p outputs/learning && touch outputs/learning/lab_34_serialization.py
+> ```
+> Mở file bằng editor, dán lần lượt các block Python dưới đây theo đúng thứ tự,
+> rồi chạy:
+> ```bash
+> .venv312/bin/python outputs/learning/lab_34_serialization.py
+> ```
+
 ```python
 import json
 import numpy as np
@@ -3599,6 +3974,16 @@ Tạo report bundle; hiểu third-party profiler là optional.
 #### D. Thực hành từng bước
 
 **Bước 1 — Report core không optional:**
+
+> **Cách thực thi LAB này (Cách A):** tạo `outputs/learning/lab_35_reporting.py`:
+> ```bash
+> mkdir -p outputs/learning && touch outputs/learning/lab_35_reporting.py
+> ```
+> Mở file bằng editor, dán lần lượt các block Python dưới đây theo đúng thứ tự,
+> rồi chạy:
+> ```bash
+> .venv312/bin/python outputs/learning/lab_35_reporting.py
+> ```
 
 ```python
 from src.config import TRANSACTIONS_CSV
@@ -3812,6 +4197,16 @@ Tạo engine từ `TEST_DATABASE_URL`, ghi DataFrame vào bảng mới, đọc l
 
 #### D. Thực hành từng bước
 
+> **Cách thực thi LAB này (Cách A):** tạo `outputs/learning/lab_37_db_io.py`:
+> ```bash
+> mkdir -p outputs/learning && touch outputs/learning/lab_37_db_io.py
+> ```
+> Mở file bằng editor, dán lần lượt các block Python dưới đây theo đúng thứ tự,
+> rồi chạy:
+> ```bash
+> .venv312/bin/python outputs/learning/lab_37_db_io.py
+> ```
+
 ```python
 import pandas as pd
 from src.config import TEST_DATABASE_URL
@@ -3891,6 +4286,16 @@ Dùng transaction đúng, rollback khi lỗi, batch insert, đọc metadata.
 
 #### D. Thực hành từng bước
 
+> **Cách thực thi LAB này (Cách A):** tạo `outputs/learning/lab_38_db_transaction.py`:
+> ```bash
+> mkdir -p outputs/learning && touch outputs/learning/lab_38_db_transaction.py
+> ```
+> Mở file bằng editor, dán lần lượt các block Python dưới đây theo đúng thứ tự,
+> rồi chạy:
+> ```bash
+> .venv312/bin/python outputs/learning/lab_38_db_transaction.py
+> ```
+
 ```python
 from sqlalchemy import text
 from src.config import TEST_DATABASE_URL
@@ -3911,13 +4316,25 @@ finally:
     engine.dispose()
 ```
 
-Batch/profile:
+Batch/profile (block này tạo engine riêng vì block trên đã `dispose`):
 
 ```python
-# Sau khi tạo bảng bằng write_dataframe, dùng:
-from src.db import batch_insert, profile_table
-batch_insert(engine, 'learning_frame', [{'id': 4, 'name': 'd', 'value': 4.0}])
-print(profile_table(engine, 'learning_frame'))
+import pandas as pd
+from src.config import TEST_DATABASE_URL
+from src.db import get_engine, write_dataframe, batch_insert, profile_table
+
+engine = get_engine(TEST_DATABASE_URL)
+try:
+    frame = pd.DataFrame({
+        'id': [1, 2, 3],
+        'name': ['a', 'b', 'c'],
+        'value': [1.5, None, 3.0],
+    })
+    write_dataframe(engine, frame, 'learning_frame', if_exists='replace')
+    batch_insert(engine, 'learning_frame', [{'id': 4, 'name': 'd', 'value': 4.0}])
+    print(profile_table(engine, 'learning_frame'))
+finally:
+    engine.dispose()
 ```
 
 #### E. Expected output
@@ -4213,6 +4630,16 @@ Chạy funnel counts, breakdown và cohort.
 
 Hoặc Python:
 
+> **Cách thực thi LAB này (Cách A):** tạo `outputs/learning/lab_41_funnel.py`:
+> ```bash
+> mkdir -p outputs/learning && touch outputs/learning/lab_41_funnel.py
+> ```
+> Mở file bằng editor, dán lần lượt các block Python dưới đây theo đúng thứ tự,
+> rồi chạy:
+> ```bash
+> .venv312/bin/python outputs/learning/lab_41_funnel.py
+> ```
+
 ```python
 import pandas as pd
 from src.funnel import funnel_counts, funnel_by_dimension, cohort_retention
@@ -4286,6 +4713,16 @@ Funnel cho biết hành vi; A/B test so sánh variant.
 
 Python:
 
+> **Cách thực thi LAB này (Cách A):** tạo `outputs/learning/lab_42_experiment.py`:
+> ```bash
+> mkdir -p outputs/learning && touch outputs/learning/lab_42_experiment.py
+> ```
+> Mở file bằng editor, dán lần lượt các block Python dưới đây theo đúng thứ tự,
+> rồi chạy:
+> ```bash
+> .venv312/bin/python outputs/learning/lab_42_experiment.py
+> ```
+
 ```python
 import pandas as pd
 from src.experiment import experiment_summary
@@ -4354,6 +4791,16 @@ sed -n '1,60p' /tmp/business.txt
 ```
 
 Python:
+
+> **Cách thực thi LAB này (Cách A):** tạo `outputs/learning/lab_43_business.py`:
+> ```bash
+> mkdir -p outputs/learning && touch outputs/learning/lab_43_business.py
+> ```
+> Mở file bằng editor, dán lần lượt các block Python dưới đây theo đúng thứ tự,
+> rồi chạy:
+> ```bash
+> .venv312/bin/python outputs/learning/lab_43_business.py
+> ```
 
 ```python
 import pandas as pd
@@ -4593,7 +5040,22 @@ curl -fs http://127.0.0.1:8000/anomalies/salary
 curl -fs http://127.0.0.1:8000/experiment/verification
 ```
 
-**Bước 4 — Mở** `http://127.0.0.1:8000/docs` trong browser.
+**Bước 4 — Kiểm tra HTTP status rõ ràng:**
+
+```bash
+set -euo pipefail
+for endpoint in health profile anomalies/salary experiment/verification; do
+  HTTP_CODE=$(curl -sS -o "/tmp/api_${endpoint//\//_}.json" -w '%{http_code}' \
+    "http://127.0.0.1:8000/$endpoint")
+  echo "$endpoint -> $HTTP_CODE"
+  test "$HTTP_CODE" = "200"
+done
+```
+
+`curl -fS` cũng làm lệnh fail khi HTTP >= 400, nhưng in status giúp phân biệt
+lỗi API với lỗi mạng. Không coi HTTP 4xx/5xx là thành công.
+
+**Bước 5 — Mở** `http://127.0.0.1:8000/docs` trong browser.
 
 #### E. Expected output
 
@@ -4653,37 +5115,46 @@ Chạy full API workflow với một CSV và tải report.
 
 #### D. Thực hành từng bước
 
-**Bước 1 — Upload và lấy ID:**
+**Bước 1 — Vào project root và upload, kiểm tra HTTP 201:**
 
 ```bash
-cd /home/cuong/projects/python-project/data-audit-pipeline
-DATASET_JSON=$(curl -s -F \
-  'file=@data/synthetic/transactions.csv' \
+cd "$(git rev-parse --show-toplevel)"
+set -euo pipefail
+HTTP_CODE=$(curl -sS -o /tmp/upload.json -w '%{http_code}' \
+  -F 'file=@data/synthetic/transactions.csv' \
   http://127.0.0.1:8000/datasets/upload)
-printf '%s\n' "$DATASET_JSON" | .venv312/bin/python -m json.tool | head -30
-DATASET_ID=$(printf '%s' "$DATASET_JSON" | .venv312/bin/python -c \
-  'import json,sys; print(json.load(sys.stdin)["dataset"]["dataset_id"])')
+if [ "$HTTP_CODE" != "201" ]; then cat /tmp/upload.json; exit 1; fi
+.venv312/bin/python -m json.tool /tmp/upload.json | head -30
+DATASET_ID=$(.venv312/bin/python -c \
+  'import json; print(json.load(open("/tmp/upload.json"))["dataset"]["dataset_id"])')
 echo "DATASET_ID=$DATASET_ID"
 ```
 
-**Bước 2 — Ingest:**
+**Bước 2 — Ingest, kiểm tra HTTP 200:**
 
 ```bash
-curl -s -X POST "http://127.0.0.1:8000/datasets/$DATASET_ID/ingest" \
-  -H 'Content-Type: application/json' -d '{"format":"csv"}' | head -c 1000
+HTTP_CODE=$(curl -sS -o /tmp/ingest.json -w '%{http_code}' \
+  -X POST "http://127.0.0.1:8000/datasets/$DATASET_ID/ingest" \
+  -H 'Content-Type: application/json' -d '{"format":"csv"}')
+if [ "$HTTP_CODE" != "200" ]; then cat /tmp/ingest.json; exit 1; fi
+.venv312/bin/python -m json.tool /tmp/ingest.json | head -30
 ```
 
-**Bước 3 — Quality:**
+**Bước 3 — Quality, kiểm tra HTTP 200:**
 
 ```bash
-curl -s -X POST "http://127.0.0.1:8000/datasets/$DATASET_ID/quality" \
-  -H 'Content-Type: application/json' -d '{}' | head -c 1000
+HTTP_CODE=$(curl -sS -o /tmp/quality.json -w '%{http_code}' \
+  -X POST "http://127.0.0.1:8000/datasets/$DATASET_ID/quality" \
+  -H 'Content-Type: application/json' -d '{}')
+if [ "$HTTP_CODE" != "200" ]; then cat /tmp/quality.json; exit 1; fi
+.venv312/bin/python -m json.tool /tmp/quality.json | head -40
 ```
 
-**Bước 4 — Clean:**
+**Bước 4 — Clean, kiểm tra HTTP 200:**
 
 ```bash
-curl -s -X POST "http://127.0.0.1:8000/datasets/$DATASET_ID/clean" \
+HTTP_CODE=$(curl -sS -o /tmp/clean.json -w '%{http_code}' \
+  -X POST "http://127.0.0.1:8000/datasets/$DATASET_ID/clean" \
   -H 'Content-Type: application/json' \
   -d '{
     "cleaning": {
@@ -4691,41 +5162,53 @@ curl -s -X POST "http://127.0.0.1:8000/datasets/$DATASET_ID/clean" \
       "duplicates": {"subset": ["user_id"], "keep": "first"}
     },
     "features": {"datetime": {"transaction_date": ["year", "month"]}}
-  }' | head -c 1200
+  }')
+if [ "$HTTP_CODE" != "200" ]; then cat /tmp/clean.json; exit 1; fi
+.venv312/bin/python -c 'import json; p=json.load(open("/tmp/clean.json")); print(p["result"]["rows_before"], "->", p["result"]["rows_after"])'
 ```
 
-**Bước 5 — Statistics/EDA:**
+**Bước 5 — Statistics và EDA, kiểm tra HTTP 200:**
 
 ```bash
-curl -s -X POST "http://127.0.0.1:8000/datasets/$DATASET_ID/statistics" \
+HTTP_CODE=$(curl -sS -o /tmp/stats.json -w '%{http_code}' \
+  -X POST "http://127.0.0.1:8000/datasets/$DATASET_ID/statistics" \
   -H 'Content-Type: application/json' \
-  -d '{"columns":["transaction_amount","revenue"],"correlation_method":"pearson"}' \
-  | head -c 1000
+  -d '{"columns":["transaction_amount","revenue"],"correlation_method":"pearson"}')
+if [ "$HTTP_CODE" != "200" ]; then cat /tmp/stats.json; exit 1; fi
 
-curl -s -X POST "http://127.0.0.1:8000/datasets/$DATASET_ID/eda" \
+HTTP_CODE=$(curl -sS -o /tmp/eda.json -w '%{http_code}' \
+  -X POST "http://127.0.0.1:8000/datasets/$DATASET_ID/eda" \
   -H 'Content-Type: application/json' \
-  -d '{"config":{"sample_size":1000},"target":"segment","date_column":"transaction_date"}' \
-  | head -c 1000
+  -d '{"config":{"sample_size":1000},"target":"segment","date_column":"transaction_date"}')
+if [ "$HTTP_CODE" != "200" ]; then cat /tmp/eda.json; exit 1; fi
+.venv312/bin/python -c 'import json; p=json.load(open("/tmp/eda.json")); print(p["result"]["overview"]); print(len(p["result"]["insights"]), "insights")'
 ```
 
-**Bước 6 — Report + run ID:**
+**Bước 6 — Report + run ID, kiểm tra HTTP 200:**
 
 ```bash
-REPORT_JSON=$(curl -s -X POST "http://127.0.0.1:8000/datasets/$DATASET_ID/reports" \
+HTTP_CODE=$(curl -sS -o /tmp/report.json -w '%{http_code}' \
+  -X POST "http://127.0.0.1:8000/datasets/$DATASET_ID/reports" \
   -H 'Content-Type: application/json' \
   -d '{"include_optional_profilers":false,"include_interactive":false}')
-RUN_ID=$(printf '%s' "$REPORT_JSON" | .venv312/bin/python -c \
-  'import json,sys; print(json.load(sys.stdin)["run_id"])')
+if [ "$HTTP_CODE" != "200" ]; then cat /tmp/report.json; exit 1; fi
+RUN_ID=$(.venv312/bin/python -c \
+  'import json; print(json.load(open("/tmp/report.json"))["run_id"])')
 echo "RUN_ID=$RUN_ID"
 ```
 
-**Bước 7 — Download:**
+**Bước 7 — Run status và download report:**
 
 ```bash
-curl -s "http://127.0.0.1:8000/runs/$RUN_ID/reports/html" -o /tmp/report.html
-curl -s "http://127.0.0.1:8000/runs/$RUN_ID/reports/json" -o /tmp/report.json
-curl -s "http://127.0.0.1:8000/runs/$RUN_ID/reports/markdown" -o /tmp/report.md
-ls -lh /tmp/report.*
+HTTP_CODE=$(curl -sS -o /tmp/run.json -w '%{http_code}' \
+  "http://127.0.0.1:8000/runs/$RUN_ID")
+if [ "$HTTP_CODE" != "200" ]; then cat /tmp/run.json; exit 1; fi
+.venv312/bin/python -c 'import json; p=json.load(open("/tmp/run.json")); print(p["status"], p["artifacts"])'
+
+curl -fS "http://127.0.0.1:8000/runs/$RUN_ID/reports/html" -o /tmp/report.html
+curl -fS "http://127.0.0.1:8000/runs/$RUN_ID/reports/json" -o /tmp/report_download.json
+curl -fS "http://127.0.0.1:8000/runs/$RUN_ID/reports/markdown" -o /tmp/report.md
+ls -lh /tmp/report.html /tmp/report_download.json /tmp/report.md
 ```
 
 #### E. Expected output
@@ -5146,6 +5629,16 @@ uv pip install --python .venv312/bin/python -r requirements-bigdata.txt
 
 **Bước 2 — Chạy Python:**
 
+> **Cách thực thi LAB này (Cách A):** tạo `outputs/learning/lab_50_spark_basics.py`:
+> ```bash
+> mkdir -p outputs/learning && touch outputs/learning/lab_50_spark_basics.py
+> ```
+> Mở file bằng editor, dán lần lượt các block Python dưới đây theo đúng thứ tự,
+> rồi chạy:
+> ```bash
+> .venv312/bin/python outputs/learning/lab_50_spark_basics.py
+> ```
+
 ```python
 import os
 from src.distributed.spark import SparkConfig, create_spark_session, read_spark, filter_frame, fill_missing
@@ -5220,6 +5713,16 @@ Dùng join, group, window, SQL, Parquet read-back.
 `deduplicate`, `aggregate`, `join_frames`, `window_analysis`, `spark_sql`, `write_spark`.
 
 #### D. Thực hành từng bước
+
+> **Cách thực thi LAB này (Cách A):** tạo `outputs/learning/lab_51_spark_sql.py`:
+> ```bash
+> mkdir -p outputs/learning && touch outputs/learning/lab_51_spark_sql.py
+> ```
+> Mở file bằng editor, dán lần lượt các block Python dưới đây theo đúng thứ tự,
+> rồi chạy:
+> ```bash
+> .venv312/bin/python outputs/learning/lab_51_spark_sql.py
+> ```
 
 ```python
 import os, tempfile
@@ -5442,22 +5945,68 @@ docker compose -f docker-compose.hdfs.yml ps
 curl -fs http://localhost:9870/
 ```
 
-**Bước 2 — Kiểm tra cluster:**
+**Bước 2 — Kiểm tra cluster và DataNode đã registered:**
 
 ```bash
+docker compose -f docker-compose.hdfs.yml ps
 docker compose -f docker-compose.hdfs.yml exec namenode \
   hdfs dfsadmin -report
 ```
 
-**Bước 3 — Chạy verification thật:**
+Output phải có:
+
+```text
+Live datanodes (1):
+Name: ...:9866
+Hostname: ...
+Decommission Status : Normal
+```
+
+Nếu `Live datanodes (0)` hoặc DataNode chưa healthy, **không chạy E2E**;
+đợi thêm, xem log DataNode và kiểm tra lại. NameNode UI sống chưa đủ để kết
+luận HDFS sẵn sàng.
+
+**Bước 3 — Chờ DataNode registered rồi mới chạy verification:**
 
 ```bash
+READY=0
+for i in $(seq 1 60); do
+  if docker compose -f docker-compose.hdfs.yml exec -T namenode \
+      hdfs dfsadmin -report 2>/dev/null | grep -q 'Live datanodes (1)'; then
+    echo "DataNode registered after ${i} checks"
+    READY=1
+    break
+  fi
+  sleep 2
+done
+if [ "$READY" -ne 1 ]; then
+  echo "DataNode is not registered; stop here."
+  docker compose -f docker-compose.hdfs.yml logs datanode
+  exit 1
+fi
+docker compose -f docker-compose.hdfs.yml exec -T namenode \
+  hdfs dfsadmin -report | sed -n '/Live datanodes/,+8p'
+
 ./scripts/verify_hdfs_in_container.sh
 ```
 
-Script chạy 2 live HDFS tests và `examples.spark_hdfs_etl` trong Docker network.
+Nếu vòng lặp kết thúc mà vẫn chưa thấy `Live datanodes (1)`, script dừng và
+không chạy E2E. Script chạy 2 live HDFS tests và `examples.spark_hdfs_etl`
+trong Docker network.
 
-**Bước 4 — Dừng:**
+**Bước 4 — Phân biệt Java:**
+
+- Java trên WSL là Java 17 dùng bởi PySpark client.
+- Container HDFS dùng image Hadoop 3.2.1 với Java 8 bên trong image.
+- Đây là hai runtime khác nhau; không cần ép container dùng Java 17.
+- Kiểm tra nếu cần:
+  ```bash
+  docker compose -f docker-compose.hdfs.yml exec namenode java -version
+  ```
+  Có thể thấy `1.8.0...` trong container; điều này bình thường với image đã pin.
+  Spark client trên WSL vẫn phải dùng Java 17.
+
+**Bước 5 — Dừng:**
 
 ```bash
 docker compose -f docker-compose.hdfs.yml down

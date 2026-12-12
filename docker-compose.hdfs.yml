@@ -1,0 +1,57 @@
+# Optional local HDFS cluster for integration verification.
+#
+# This is a separate Compose project so it never shares a network or volume
+# namespace with the PostgreSQL/API development stack.
+name: data-audit-pipeline-hdfs
+#
+#
+# Start with:
+#   docker compose -f docker-compose.hdfs.yml up -d
+# Then run:
+#   HDFS_URI=hdfs://localhost:9000 REQUIRE_HDFS=1 \
+#     .venv312/bin/python -m pytest tests/test_spark.py -m hdfs -v
+#
+# This profile is never started by the default docker-compose.yml and is not a
+# production Hadoop deployment.
+services:
+  namenode:
+    image: bde2020/hadoop-namenode:2.0.0-hadoop3.2.1-java8
+    hostname: namenode
+    environment:
+      CLUSTER_NAME: data-audit
+      CORE_CONF_fs_defaultFS: hdfs://namenode:9000
+      HDFS_CONF_dfs_replication: "1"
+      HDFS_CONF_dfs_permissions_enabled: "false"
+      HDFS_CONF_dfs_webhdfs_enabled: "true"
+    ports:
+      - "9000:9000"
+      - "9870:9870"
+    volumes:
+      - namenode_data:/hadoop/dfs/name
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:9870/ >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+
+  datanode:
+    image: bde2020/hadoop-datanode:2.0.0-hadoop3.2.1-java8
+    hostname: datanode
+    environment:
+      SERVICE_PRECONDITION: namenode:9870
+      CORE_CONF_fs_defaultFS: hdfs://namenode:9000
+      HDFS_CONF_dfs_replication: "1"
+      HDFS_CONF_dfs_permissions_enabled: "false"
+      HDFS_CONF_dfs_client_use_datanode_hostname: "true"
+      HDFS_CONF_dfs_datanode_address: 0.0.0.0:9866
+      HDFS_CONF_dfs_datanode_http_address: 0.0.0.0:9864
+      HDFS_CONF_dfs_datanode_ipc_address: 0.0.0.0:9867
+    ports:
+      - "9864:9864"
+      - "9866:9866"
+    volumes:
+      - datanode_data:/hadoop/dfs/data
+
+volumes:
+  namenode_data:
+  datanode_data:

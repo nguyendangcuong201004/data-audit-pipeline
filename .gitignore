@@ -1,0 +1,43 @@
+# Environment / secrets
+.env
+.env.*
+!.env.example
+
+# Virtual environments
+venv/
+.venv/
+.venv*/
+env/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg
+
+# Generated report artifacts and workspace data
+outputs/
+benchmarks/outputs/
+*.sqlite3
+pgdata/
+
+# Large benchmark datasets (reproducibly generated, never committed)
+data/benchmark/*.csv
+data/benchmark/*.parquet
+data/benchmark/*.json
+data/uploads/
+
+# IDE / editor
+.vscode/
+.idea/
+*.swp
+
+# OS files
+.DS_Store
+Thumbs.db

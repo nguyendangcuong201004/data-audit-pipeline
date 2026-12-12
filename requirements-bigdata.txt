@@ -1,0 +1,4 @@
+-r requirements.txt
+# Optional distributed-processing dependencies. Not installed in the default
+# CI job and not required by the core application.
+pyspark==4.0.5

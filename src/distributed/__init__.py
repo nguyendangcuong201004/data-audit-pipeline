@@ -1,0 +1,36 @@
+"""Optional distributed-processing modules (PySpark and HDFS)."""
+from .spark import (
+    BigDataDependencyError,
+    SparkConfig,
+    aggregate,
+    cast_columns,
+    create_spark_session,
+    drop_duplicates,
+    drop_nulls,
+    fill_missing,
+    filter_frame,
+    join_frames,
+    read_spark,
+    spark_sql,
+    to_pandas_small,
+    window_analysis,
+    write_spark,
+)
+
+__all__ = [
+    "BigDataDependencyError",
+    "SparkConfig",
+    "aggregate",
+    "cast_columns",
+    "create_spark_session",
+    "drop_duplicates",
+    "drop_nulls",
+    "fill_missing",
+    "filter_frame",
+    "join_frames",
+    "read_spark",
+    "spark_sql",
+    "to_pandas_small",
+    "window_analysis",
+    "write_spark",
+]

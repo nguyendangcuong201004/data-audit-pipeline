@@ -1,0 +1,47 @@
+name: Optional HDFS Integration
+
+on:
+  workflow_dispatch:
+
+jobs:
+  hdfs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install core and PySpark
+        run: pip install -r requirements-bigdata.txt pytest
+
+      - name: Start local HDFS
+        run: docker compose -f docker-compose.hdfs.yml up -d
+
+      - name: Wait for NameNode
+        run: |
+          for i in $(seq 1 60); do
+            if curl -fs http://localhost:9870/ >/dev/null 2>&1; then exit 0; fi
+            sleep 2
+          done
+          docker compose -f docker-compose.hdfs.yml logs
+          exit 1
+
+      - name: Run live HDFS integration test
+        env:
+          HDFS_URI: hdfs://localhost:9000
+          HDFS_USE_DATANODE_HOSTNAME: "0"
+          REQUIRE_HDFS: "1"
+          SPARK_LOCAL_IP: 127.0.0.1
+        run: pytest tests/test_spark.py -v -m hdfs
+
+      - name: Stop HDFS
+        if: always()
+        run: docker compose -f docker-compose.hdfs.yml down

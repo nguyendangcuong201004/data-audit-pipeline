@@ -1,0 +1,122 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: audit_pipeline_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql+psycopg2://postgres:postgres@localhost:5432/audit_pipeline_test
+      TEST_DATABASE_URL: postgresql+psycopg2://postgres:postgres@localhost:5432/audit_pipeline_test
+      REQUIRE_POSTGRES: "1"
+      REQUIRE_DATABASE: "1"
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install core and test dependencies
+        run: pip install -r requirements-dev.txt
+
+      - name: Verify dependency consistency
+        run: pip check
+
+      - name: Generate synthetic datasets
+        run: python -m scripts.generate_synthetic_data
+
+      - name: Run test suite with coverage
+        run: pytest tests/ -v --cov=src --cov=api --cov-report=term-missing
+
+      - name: Run legacy pipeline with strict persistence
+        run: python -m src.pipeline --strict-db
+
+      - name: Verify SQL analytics against PostgreSQL
+        run: python -m src.cli database load-analytics --test-database --reset
+
+  profiling:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+      - name: Install optional profilers and test tooling
+        run: pip install -r requirements-dev.txt -r requirements-profiling.txt
+      - name: Run optional profiler tests
+        run: pytest tests/test_profiler_adapters.py -v -m profiling
+
+  spark:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install PySpark and test tooling
+        run: pip install -r requirements-bigdata.txt pytest
+      - name: Generate synthetic datasets
+        run: python -m scripts.generate_synthetic_data
+      - name: Run Spark tests (local[*])
+        env:
+          SPARK_LOCAL_IP: 127.0.0.1
+        run: pytest tests/test_spark.py -v -m spark
+
+  mysql:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: audit_pipeline_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysqladmin ping -h localhost -proot"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      MYSQL_TEST_URL: mysql+pymysql://root:root@127.0.0.1:3306/audit_pipeline_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+      - name: Install MySQL driver and test tooling
+        run: pip install -r requirements-mysql.txt pytest
+      - name: Run MySQL compatibility test
+        run: pytest tests/test_mysql.py -v -m mysql

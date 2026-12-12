@@ -1,0 +1,7 @@
+-r requirements.txt
+# Optional third-party profiler adapters. The core Auto-EDA engine does not
+# depend on either package.
+# pkg_resources is still imported by ydata-profiling; pin setuptools providing it.
+setuptools==75.8.0
+ydata-profiling==4.18.4
+sweetviz==2.3.3

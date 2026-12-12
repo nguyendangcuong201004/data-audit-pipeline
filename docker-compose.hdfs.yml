@@ -7,9 +7,11 @@ name: data-audit-pipeline-hdfs
 #
 # Start with:
 #   docker compose -f docker-compose.hdfs.yml up -d
-# Then run:
-#   HDFS_URI=hdfs://localhost:9000 REQUIRE_HDFS=1 \
-#     .venv312/bin/python -m pytest tests/test_spark.py -m hdfs -v
+# Then run the live tests + E2E example inside the Compose network:
+#   ./scripts/verify_hdfs_in_container.sh
+#
+# On a Linux host that can route the DataNode IP, set
+# HDFS_URI=hdfs://localhost:9000 HDFS_USE_DATANODE_HOSTNAME=0 and run pytest -m hdfs.
 #
 # This profile is never started by the default docker-compose.yml and is not a
 # production Hadoop deployment.

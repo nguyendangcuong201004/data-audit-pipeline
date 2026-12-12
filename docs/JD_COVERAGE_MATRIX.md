@@ -66,11 +66,15 @@ not claim production deployment or 100% Zalo JD coverage.
 | CLI legacy + extended commands | `src/cli.py` | `test_cli` | ✅ |
 | Docker / Compose | `Dockerfile`, `docker-compose.yml` | API and dashboard images built; live `/health` and `/_stcore/health` checks passed | 🔵 |
 | CI configuration | `.github/workflows/ci.yml`, `hdfs.yml` | workflows defined; needs a GitHub push to produce hosted run evidence | 🟡 |
-| Test suite | `tests/` | 177 passed / 1 skipped in the service-enabled local run; 80% statement coverage; live HDFS test adds another pass | ✅ |
-| PySpark DataFrame transformations | `src/distributed/spark.py` | Spark local[2] tests | 🔵 |
-| Spark SQL | `src/distributed/spark.py` | Spark SQL test | 🔵 |
-| PySpark/Parquet distributed ETL | `src/distributed/pipeline.py` | Pandas equivalence = true | 🔵 |
-| HDFS client read/write + Spark HDFS | `src/distributed/hdfs.py` | live HDFS cluster test in Docker network | 🔵 |
+| Test suite | `tests/` | 182 passed / 2 skipped in the service-enabled local run; 80% statement coverage; live HDFS adds 2 passes | ✅ |
+| PySpark DataFrame transformations/filter/join/window | `src/distributed/spark.py` | Spark local[2] tests | 🔵 |
+| Deterministic deduplication | `src/distributed/spark.py` | order_by required; deterministic test | 🔵 |
+| Spark SQL + aggregate validation | `src/distributed/spark.py`, `pipeline.py` | SQL/DataFrame comparison test | 🔵 |
+| PySpark/Parquet distributed ETL | `src/distributed/pipeline.py` | expected counts, Parquet read-back, equivalence = true | 🔵 |
+| Bounded Pandas validation / no full driver load | `src/distributed/pipeline.py` | `comparison_max_rows` skip test | 🔵 |
+| Append-only ETL database sink | `src/distributed/pipeline.py` | live PostgreSQL append test | 🔵 |
+| HDFS client upload/download/list/mkdir/text read+write | `src/distributed/hdfs.py` | live HDFS tests (2 passed) | 🔵 |
+| Spark SQL → Parquet in HDFS E2E | `examples/spark_hdfs_etl.py` | live 10→9→8→6 rows, expected aggregates, Parquet read-back; executed in container network | 🔵 |
 | HDFS from WSL host | `docker-compose.hdfs.yml`, docs | Docker Desktop DataNode IP not routable from WSL | ⚠️ |
 | Distributed cluster execution | `SparkConfig.master` | only local[*] executed | 🟡 |
 | Documentation | `README`, `docs/*`, `examples/` | docs match source | 📄 |
@@ -89,8 +93,8 @@ not claim production deployment or 100% Zalo JD coverage.
 | HTML/JSON/Markdown | ✅ tested |
 | SQLAlchemy DB ingestion + SQL JOIN/GROUP BY/CTE | 🔵 PostgreSQL verified |
 | Optional MySQL | 🔵 live MySQL 8 roundtrip and SQL analytics verified |
-| PySpark distributed ETL | 🔵 local[2] verified |
-| Hadoop/HDFS integration | 🔵 cluster verified via container network; WSL host limitation ⚠️ |
+| PySpark distributed ETL | 🔵 local[2] verified; deterministic dedup, bounded validation, append-only DB |
+| Hadoop/HDFS integration | 🔵 live NameNode/DataNode; E2E CSV→HDFS→Spark SQL→Parquet-in-HDFS verified in container network; WSL host limitation ⚠️ |
 | FastAPI/Streamlit expose new functionality | ✅ tested |
 | Existing + new tests pass | ✅ 170+ tests, see final report |
 | Documentation accurate | 📄 |

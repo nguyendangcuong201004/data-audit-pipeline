@@ -159,10 +159,56 @@ def drop_nulls(df, subset: Sequence[str] | None = None):
     return df.dropna(subset=list(subset) if subset else None)
 
 
-def drop_duplicates(df, subset: Sequence[str] | None = None):
-    if subset:
-        _ensure_spark_columns(df, subset, context="drop_duplicates")
-    return df.dropDuplicates(list(subset) if subset else None)
+def deduplicate(
+    df,
+    *,
+    subset: Sequence[str] | None = None,
+    order_by: Sequence[str] | str | None = None,
+):
+    """Remove duplicates deterministically.
+
+    - With no subset, exact duplicate rows are removed (the resulting *set* is
+      deterministic).
+    - Deduplicating by a subset requires an explicit ``order_by``; the first
+      row according to that order is retained. Remaining columns are used as
+      tie-breakers, so the selection does not depend on Spark partition
+      scheduling. Without ``order_by`` the function refuses rather than
+      silently keeping an arbitrary row.
+    """
+    if not subset:
+        return df.dropDuplicates()
+
+    keys = [subset] if isinstance(subset, str) else list(subset)
+    _ensure_spark_columns(df, keys, context="deduplicate")
+    if not order_by:
+        raise ValueError(
+            "deduplicate by subset requires order_by for deterministic row selection"
+        )
+    ordering = [order_by] if isinstance(order_by, str) else list(order_by)
+    if not ordering:
+        raise ValueError("order_by cannot be empty")
+    _ensure_spark_columns(df, ordering, context="deduplicate order_by")
+    tie_breakers = [column for column in df.columns if column not in keys and column not in ordering]
+    from pyspark.sql import Window
+    from pyspark.sql import functions as F
+
+    window = Window.partitionBy(*keys).orderBy(*[F.col(column) for column in [*ordering, *tie_breakers]])
+    marker = "__dedup_row_number__"
+    return (
+        df.withColumn(marker, F.row_number().over(window))
+        .filter(F.col(marker) == 1)
+        .drop(marker)
+    )
+
+
+def drop_duplicates(
+    df,
+    subset: Sequence[str] | None = None,
+    *,
+    order_by: Sequence[str] | str | None = None,
+):
+    """Backward-compatible wrapper around :func:`deduplicate`."""
+    return deduplicate(df, subset=subset, order_by=order_by)
 
 
 def filter_frame(df, filters: Sequence[FilterSpec | Mapping[str, Any]]):

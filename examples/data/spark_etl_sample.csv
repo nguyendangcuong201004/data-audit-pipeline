@@ -1,0 +1,11 @@
+user_id,country,acquisition_channel,amount,quantity
+1,VN,organic,10.0,1
+2,VN,paid,20.0,2
+1,VN,organic,10.0,1
+3,US,organic,30.0,3
+4,US,paid,40.0,4
+5,UK,referral,,5
+6,UK,referral,60.0,6
+7,VN,organic,70.0,7
+8,US,paid,80.0,8
+9,UK,organic,90.0,9

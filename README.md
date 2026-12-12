@@ -175,31 +175,54 @@ identified by a trusted registry; arbitrary SQL is not exposed by the API.
 ```bash
 # Optional environment (Java 17 required)
 uv pip install --python .venv312/bin/python -r requirements-bigdata.txt
-.venv312/bin/python -m pytest tests/test_spark.py -v -m 'spark and not hdfs'
-.venv312/bin/python -m examples.spark_etl
+SPARK_LOCAL_IP=127.0.0.1 \
+  .venv312/bin/python -m pytest tests/test_spark.py -v -m 'spark and not hdfs'
+SPARK_LOCAL_IP=127.0.0.1 .venv312/bin/python -m examples.spark_etl
 ```
 
-The distributed pipeline reads CSV, deduplicates/nulls deterministically,
-aggregates, runs Spark SQL, writes partitioned Parquet and compares the
-aggregates with a Pandas implementation.
+The deterministic sample (`examples/data/spark_etl_sample.csv`) produces:
+
+```text
+Input rows: 10
+After exact dedup: 9
+After null drop: 8
+Aggregate rows: 6
+Spark/Pandas equivalent: True
+Spark SQL equivalent: True
+Parquet rows read back: 6
+```
+
+The pipeline uses deterministic exact-row deduplication, Spark SQL, Parquet
+read-back, bounded Pandas validation (skipped above `comparison_max_rows`) and
+an append-only PostgreSQL sink. Full guide:
+[`docs/BIGDATA.md`](docs/BIGDATA.md).
 
 ### HDFS
 
-An optional local cluster is provided, but it is never started by default:
+An optional local NameNode + DataNode cluster is provided, but never started by
+default:
 
 ```bash
 docker compose -f docker-compose.hdfs.yml up -d
-export HDFS_URI=hdfs://localhost:9000
-export REQUIRE_HDFS=1
-.venv312/bin/python -m pytest tests/test_spark.py -v -m hdfs
+./scripts/verify_hdfs_in_container.sh
 ```
+
+The verification script runs the live HDFS tests and the end-to-end example
+**inside the Compose network**:
+
+```text
+CSV → HDFS upload → Spark DataFrame → Spark SQL
+    → 6 country/channel groups → Parquet in HDFS → read back
+```
+
+Verified results: input 10 rows, 9 after exact dedup, 8 after null filtering,
+6 aggregate rows; Parquet output exists and reads back with 6 rows.
 
 HDFS access uses Spark's Hadoop `FileSystem`/Spark readers, not a mock or
 local-Pandas shortcut. Docker Desktop networking can make the DataNode's
-internal address unreachable from WSL even when the NameNode is reachable;
-when that happens the integration test must fail/skip honestly and the
-container-network verification path must be used. See
-[`docs/SETUP.md`](docs/SETUP.md).
+internal address unreachable from WSL even when the NameNode is reachable; the
+container-network verification path is the supported local path. See
+[`docs/BIGDATA.md`](docs/BIGDATA.md) and [`docs/SETUP.md`](docs/SETUP.md).
 
 ## Database and SQL
 
@@ -237,10 +260,10 @@ optimization, statistics edge cases, EDA/insights, charts/reports, XSS
 escaping, PostgreSQL integration, SQL analytics, API/file uploads, CLI,
 dashboard rendering, Spark transformations and HDFS client plumbing.
 Local verification with PostgreSQL, MySQL, profilers and Spark enabled reported
-**177 passed, 1 skipped** in the core run (the skip is HDFS without
-`HDFS_URI`); the separate live-HDFS run adds another pass, for **178 passing
-tests with all optional services enabled**. Statement coverage measured at
-**80%**.
+**182 passed, 2 skipped** in the core run (the skips are the two live HDFS
+tests without `HDFS_URI`); the separate live-HDFS run adds two passes, for
+**184 passing tests with all optional services enabled**. Statement coverage
+measured at **80%** on the earlier suite run.
 
 Docker API and dashboard images were built and health-checked; the optional
 MySQL 8 and HDFS cluster integrations were exercised locally.
@@ -278,7 +301,7 @@ data-audit-pipeline/
 ├── api/                        # FastAPI factory and request models
 ├── dashboard/                  # Streamlit app
 ├── scripts/                    # synthetic data + benchmark generators
-├── examples/                   # runnable examples
+├── examples/                   # runnable examples + deterministic Spark sample
 ├── tests/                      # pytest suite
 ├── docs/                       # architecture, setup, JD matrix, learning guide
 ├── Dockerfile / docker-compose.yml
@@ -300,6 +323,7 @@ data-audit-pipeline/
 ## Documentation
 
 - [`docs/SETUP.md`](docs/SETUP.md)
+- [`docs/BIGDATA.md`](docs/BIGDATA.md) — Spark, HDFS, local vs distributed
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 - [`docs/DATASET_GUIDE.md`](docs/DATASET_GUIDE.md)
 - [`docs/API.md`](docs/API.md)

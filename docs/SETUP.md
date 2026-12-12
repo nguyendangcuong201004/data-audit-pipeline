@@ -118,14 +118,19 @@ docker compose up --build
 
 ## 6. Spark
 
+Fundamentals and architecture: [`BIGDATA.md`](BIGDATA.md).
+
 ```bash
 java -version                        # must be 17+
 uv pip install --python .venv312/bin/python -r requirements-bigdata.txt
+SPARK_LOCAL_IP=127.0.0.1 \
+  .venv312/bin/python -m pytest tests/test_spark.py -v -m 'spark and not hdfs'
 SPARK_LOCAL_IP=127.0.0.1 .venv312/bin/python -m examples.spark_etl
 ```
 
-`SparkConfig.master` defaults to `local[*]`. A remote master can be supplied
-without changing the core application:
+Expected sample output: 10 input rows, 9 after exact dedup, 8 after null drop,
+6 aggregates, Parquet read-back 6. `SparkConfig.master` defaults to `local[*]`.
+A remote master can be supplied without changing application code:
 
 ```python
 from src.distributed.spark import SparkConfig, create_spark_session
@@ -134,7 +139,10 @@ spark = create_spark_session(SparkConfig(master="spark://host:7077", app_name="e
 
 ## 7. HDFS
 
-Optional local cluster (not started by default):
+Fundamentals, NameNode/DataNode, architecture and E2E expected results:
+[`BIGDATA.md`](BIGDATA.md).
+
+Start the optional cluster (never started by default):
 
 ```bash
 docker compose -f docker-compose.hdfs.yml up -d
@@ -142,14 +150,19 @@ curl -fs http://localhost:9870/
 docker compose -f docker-compose.hdfs.yml exec namenode hdfs dfsadmin -report
 ```
 
-For a client outside the Docker network:
+Preferred local verification, including the real end-to-end example:
 
 ```bash
-export HDFS_URI=hdfs://localhost:9000
-# Set to 0 only when the host can route the DataNode IP (e.g. Linux CI runner).
+./scripts/verify_hdfs_in_container.sh
+```
+
+Manual path inside the Docker network / Linux host:
+
+```bash
+export HDFS_URI=hdfs://namenode:9000
+# On a host that can route the DataNode IP, use:
 # export HDFS_USE_DATANODE_HOSTNAME=0
-# Optional: export HADOOP_CONF_DIR=/path/to/hadoop/conf
-.venv312/bin/python -m examples.hdfs_etl
+.venv312/bin/python -m examples.spark_hdfs_etl
 ```
 
 ### Docker Desktop / WSL networking note
@@ -158,8 +171,8 @@ The HDFS DataNode advertises its internal Docker address. Docker Desktop may
 not route that address from the WSL network, even when the NameNode UI/RPC port
 is reachable. In that case:
 
-1. Run the HDFS integration test from a container attached to the Compose
-   network, where `namenode` and `datanode` resolve.
+1. Use `./scripts/verify_hdfs_in_container.sh`, which runs the client in a
+   container attached to the Compose network where `namenode`/`datanode` resolve.
 2. Or configure a proper external Hadoop cluster with reachable DataNodes.
 3. Do **not** mark HDFS integration verified based only on a `file://` test or
    a NameNode health check.

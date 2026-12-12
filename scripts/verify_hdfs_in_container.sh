@@ -44,8 +44,9 @@ docker run --rm --network "$NETWORK" \
   "$IMAGE" bash -c "
     apt-get update -qq &&
     DEBIAN_FRONTEND=noninteractive apt-get install -y -qq openjdk-21-jre-headless >/dev/null &&
-    '$HOST_PYTHON' -m pytest tests/test_spark.py -v -m hdfs
+    '$HOST_PYTHON' -m pytest tests/test_spark.py -v -m hdfs &&
+    '$HOST_PYTHON' -m examples.spark_hdfs_etl
   "
 
-echo "HDFS integration test passed. Cluster remains running; stop it with:"
+echo "HDFS integration tests and end-to-end example passed. Cluster remains running; stop it with:"
 echo "  docker compose -f docker-compose.hdfs.yml down"

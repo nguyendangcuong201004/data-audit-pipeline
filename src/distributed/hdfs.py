@@ -97,8 +97,14 @@ class HDFSClient:
     def exists(self, path: str) -> bool:
         return bool(self._fs.exists(self._path(path)))
 
-    def list(self, path: str) -> list[dict[str, Any]]:
-        statuses = self._fs.listStatus(self._path(path))
+    def list(self, path: str, *, recursive: bool = False) -> list[dict[str, Any]]:
+        if recursive:
+            iterator = self._fs.listFiles(self._path(path), True)
+            statuses = []
+            while iterator.hasNext():
+                statuses.append(iterator.next())
+        else:
+            statuses = list(self._fs.listStatus(self._path(path)))
         result = []
         for status in statuses:
             result.append(
@@ -164,6 +170,22 @@ class HDFSClient:
             partition_by=partition_by,
             options={"compression": "snappy"} if format.lower() == "parquet" else None,
         )
+
+    def write_text(self, path: str, text: str, *, overwrite: bool = True) -> None:
+        """Write text through Hadoop ``FSDataOutputStream``.
+
+        This is a real filesystem write, independent of Spark's DataFrame
+        writer. It is intended for small config/probe files, not datasets.
+        """
+        payload = text.encode("utf-8")
+        try:
+            stream = self._fs.create(self._path(path), bool(overwrite))
+            try:
+                stream.write(payload)
+            finally:
+                stream.close()
+        except Exception as exc:  # noqa: BLE001 - JVM exception translation
+            raise HDFSError(f"writing text to HDFS failed: {exc}") from exc
 
     def read_text(self, path: str, *, max_bytes: int = 10_000_000) -> str:
         """Read a small text file through Spark (not a local-Pandas shortcut)."""

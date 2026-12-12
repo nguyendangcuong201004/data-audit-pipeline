@@ -34,13 +34,20 @@ jobs:
           docker compose -f docker-compose.hdfs.yml logs
           exit 1
 
-      - name: Run live HDFS integration test
+      - name: Run live HDFS integration tests
         env:
           HDFS_URI: hdfs://localhost:9000
           HDFS_USE_DATANODE_HOSTNAME: "0"
           REQUIRE_HDFS: "1"
           SPARK_LOCAL_IP: 127.0.0.1
         run: pytest tests/test_spark.py -v -m hdfs
+
+      - name: Run Spark/HDFS end-to-end example
+        env:
+          HDFS_URI: hdfs://localhost:9000
+          HDFS_USE_DATANODE_HOSTNAME: "0"
+          SPARK_LOCAL_IP: 127.0.0.1
+        run: python -m examples.spark_hdfs_etl
 
       - name: Stop HDFS
         if: always()

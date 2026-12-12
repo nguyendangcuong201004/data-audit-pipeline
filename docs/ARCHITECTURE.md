@@ -92,7 +92,7 @@ artifact paths and workspace confinement.
 | `pipeline.py` | Legacy end-to-end pipeline with explicit persistence status |
 | `distributed/spark.py` | Optional Spark session/transform/SQL/Parquet helpers |
 | `distributed/hdfs.py` | Hadoop FileSystem client and HDFS configuration |
-| `distributed/pipeline.py` | Spark ETL with Pandas equivalence comparison |
+| `distributed/pipeline.py` | Spark ETL with deterministic dedup, bounded Pandas/SQL validation, Parquet read-back and append-only DB sink |
 
 ## 5. Contracts
 

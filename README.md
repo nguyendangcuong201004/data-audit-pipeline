@@ -322,6 +322,7 @@ data-audit-pipeline/
 
 ## Documentation
 
+- [`docs/HANDS_ON_STEP_BY_STEP_VI.md`](docs/HANDS_ON_STEP_BY_STEP_VI.md) — giáo trình thực hành tiếng Việt từ cài môi trường đến capstone
 - [`docs/SETUP.md`](docs/SETUP.md)
 - [`docs/BIGDATA.md`](docs/BIGDATA.md) — Spark, HDFS, local vs distributed
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)

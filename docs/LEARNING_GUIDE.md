@@ -4,6 +4,9 @@ A practical guide to the techniques implemented in this repository. Each
 section covers **What / Why / When / How (source) / Example / Pitfalls /
 Performance / Interview questions**. Examples assume `.venv312`.
 
+> Cần lộ trình thực hành tuần tự theo từng LAB, có lệnh chạy và output mong
+> đợi? Xem [`HANDS_ON_STEP_BY_STEP_VI.md`](HANDS_ON_STEP_BY_STEP_VI.md).
+
 ---
 
 ## 1. Pandas vs NumPy
